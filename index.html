@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Steam 商店</title>
-<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<meta name="description" content="Steam 商店首页界面复刻（Vue 3）">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -339,7 +340,48 @@
   <div class="toast" :class="{on:toastOn}">{{ toastMsg }}</div>
 </div>
 
-<script src="https://fastly.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
-<script src="app.js"></script>
+<!-- Vue 3 运行库：多源克重加载，避开单一 CDN 被墙导致白屏 -->
+<script>
+(function () {
+  var sources = [
+    'https://registry.npmmirror.com/vue/3.5.13/files/dist/vue.global.prod.js',
+    'https://cdn.staticfile.org/vue/3.5.13/vue.global.prod.js',
+    'https://cdn.bootcdn.net/ajax/libs/vue/3.5.13/vue.global.prod.js',
+    'https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js',
+    'https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js'
+  ];
+  var i = 0;
+  function boot() {
+    var s = document.createElement('script');
+    s.src = 'app.js';
+    document.body.appendChild(s);
+  }
+  function next() {
+    if (i >= sources.length) {
+      var el = document.getElementById('app');
+      if (el) el.innerHTML = '<div style="padding:120px 24px;text-align:center;color:#c7d5e0;font:14px/1.7 sans-serif">脚本加载失败，请刷新重试</div>';
+      return;
+    }
+    var url = sources[i++];
+    var s = document.createElement('script');
+    var done = false;
+    s.onload = function () {
+      if (done) return; done = true;
+      window.Vue ? boot() : next();
+    };
+    s.onerror = function () {
+      if (done) return; done = true;
+      next();
+    };
+    setTimeout(function () {
+      if (done) return; done = true;
+      next();
+    }, 6000);
+    s.src = url;
+    document.head.appendChild(s);
+  }
+  next();
+})();
+</script>
 </body>
 </html>
