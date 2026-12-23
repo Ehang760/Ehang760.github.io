@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steam 商店</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- ================= header ================= -->
+  <header class="hdr">
+    <div class="hdr-in">
+      <a class="logo" href="#">
+        <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="23" fill="#1b2838"/>
+          <circle cx="24" cy="24" r="23" fill="none" stroke="#3a4d5e" stroke-width="1"/>
+          <circle cx="29.5" cy="18.5" r="6.4" fill="#c6d4df"/>
+          <circle cx="29.5" cy="18.5" r="2.4" fill="#1b2838"/>
+          <circle cx="16.5" cy="29" r="5.2" fill="#c6d4df"/>
+          <path d="M9 33.6 21.2 28" stroke="#c6d4df" stroke-width="3.4" stroke-linecap="round"/>
+        </svg>
+        <span class="word">STEAM</span>
+      </a>
+      <nav class="topnav">
+        <a href="#" class="on">商店</a>
+        <a href="#">库</a>
+        <a href="#">社区</a>
+        <a href="#" class="user">玩家_8842</a>
+      </nav>
+      <div class="hdr-right">
+        <button class="install">安装 Steam</button>
+        <button class="ico-btn" aria-label="通知">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 1 0-12 0c0 6-3 7-3 7h18s-3-1-3-7"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+          <span class="dot"></span>
+        </button>
+        <button class="avatar" aria-label="账户">玩</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= store subnav ================= -->
+  <nav class="subnav" :class="{stuck:scrolled}">
+    <div class="subnav-in">
+      <ul class="snav">
+        <li class="has-menu">
+          <button>你的商店 <span class="caret"></span></button>
+          <div class="menu"><a href="#">首页</a><a href="#">探索队列</a><a href="#">愿望单</a><a href="#">推荐</a><a href="#">好友动态</a></div>
+        </li>
+        <li class="has-menu">
+          <button>新品与热门商品 <span class="caret"></span></button>
+          <div class="menu"><a href="#">热销商品</a><a href="#">新品</a><a href="#">即将推出</a><a href="#">近期热门</a><a href="#">促销中</a></div>
+        </li>
+        <li class="has-menu">
+          <button>类别 <span class="caret"></span></button>
+          <div class="menu"><a href="#">动作</a><a href="#">角色扮演</a><a href="#">竞速</a><a href="#">模拟</a><a href="#">免费游玩</a></div>
+        </li>
+        <li><a href="#">点数商店</a></li>
+        <li><a href="#">新闻</a></li>
+        <li><a href="#">实验室</a></li>
+      </ul>
+
+      <div class="subnav-right">
+        <div class="search">
+          <input v-model="q" @focus="searchOpen=true" placeholder="搜索商店" aria-label="搜索商店">
+          <span class="mag"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21" stroke-linecap="round"/></svg></span>
+          <div class="sres" v-if="q.trim()">
+            <div class="hd">{{ searchHits.length }} 个结果</div>
+            <button class="sres-item" v-for="g in searchHits" :key="g.id" @click="openGame(g)">
+              <img :src="g.art" :alt="g.title">
+              <span class="t">{{ g.title }}</span>
+              <span class="p">¥ {{ money(g.price) }}</span>
+            </button>
+            <div class="sres-empty" v-if="!searchHits.length">没有找到与“{{ q }}”相符的商品。</div>
+          </div>
+        </div>
+
+        <a class="lnk" href="#" @click.prevent="toast(wishCount ? '愿望单中有 ' + wishCount + ' 件商品' : '愿望单还是空的，把心动的那款先存起来')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7.5-4.6-7.5-9.6A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 7.5 3.2C19.5 15.4 12 20 12 20z"/></svg>
+          <span class="txt">愿望单</span><span class="count" :class="{hot:wishCount}" v-text="wishCount"></span>
+        </a>
+
+        <div style="position:relative">
+          <a class="lnk" href="#" @click.prevent="cartOpen=!cartOpen">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h2.4l2.2 10.4h9.8L19 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>
+            <span class="txt">购物车</span><span class="count" :class="{hot:cart.length}" v-text="cart.length"></span>
+          </a>
+          <div class="panel" v-if="cartOpen">
+            <div class="hd">购物车</div>
+            <div class="items">
+              <div class="it" v-for="(it,i) in cart" :key="it.id+'-'+i">
+                <span class="t">{{ it.title }}</span>
+                <span class="p">¥ {{ money(it.price) }}</span>
+                <button class="x" @click="removeFromCart(i)" aria-label="移除">×</button>
+              </div>
+              <div class="empty" v-if="!cart.length">购物车是空的。</div>
+            </div>
+            <div class="tot">合计 <b>¥ {{ money(cartTotal) }}</b></div>
+            <a class="go" href="#" @click.prevent="toast(cart.length ? '结算流程在演示版中未开放' : '先挑几款放进购物车吧')">前往结算</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page">
+
+    <!-- ================= spotlight ================= -->
+    <section class="spot">
+      <div class="spot-main">
+        <div class="slides">
+          <div class="slide" :class="{on:i===slide}" v-for="(s,i) in spotlight" :key="s.id">
+            <img :src="s.art" :alt="s.title">
+            <div class="shade"></div>
+            <div class="body">
+              <div class="plats">
+                <span v-for="p in s.plats" :key="p" v-html="icons[p]"></span>
+              </div>
+              <h1>{{ s.title }}</h1>
+              <div class="sub">{{ s.sub }}</div>
+              <div class="buyrow">
+                <span class="badge" v-if="s.off">-{{ s.off }}%</span>
+                <span class="price-old" v-if="s.off">¥ {{ money(s.old) }}</span>
+                <span class="price-new">¥ {{ money(s.price) }}</span>
+                <button class="buy" @click="addToCart(s)">添加至购物车</button>
+                <button class="buy ghost" @click="toggleWish(s)">{{ s.wished ? '已在愿望单' : '加入愿望单' }}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="arrow prev" @click="prevSlide" aria-label="上一张">
+          <svg width="16" height="26" viewBox="0 0 16 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M13 2 3 13l10 11"/></svg>
+        </button>
+        <button class="arrow next" @click="nextSlide" aria-label="下一张">
+          <svg width="16" height="26" viewBox="0 0 16 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 2l10 11L3 24"/></svg>
+        </button>
+        <div class="dots">
+          <button v-for="(s,i) in spotlight" :key="'d'+i" :class="{on:i===slide}" @click="goSlide(i)" :aria-label="'第'+(i+1)+'张'"></button>
+        </div>
+      </div>
+
+      <div class="spot-side">
+        <a class="mini" href="#" v-for="m in miniCards" :key="m.id" @click.prevent="openGame(m)">
+          <img :src="m.art" :alt="m.title">
+          <div class="cap">
+            <div class="t">{{ m.title }}</div>
+            <div class="r">
+              <span class="b" v-if="m.off">-{{ m.off }}%</span>
+              <span class="o" v-if="m.off">¥{{ m.old }}</span>
+              <span class="p">¥ {{ money(m.price) }}</span>
+            </div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- ================= special offers ================= -->
+    <section class="sec">
+      <div class="sec-h">
+        <h2>特惠 <span class="tag">SPECIAL OFFERS</span></h2>
+        <div class="r">
+          <span class="timer">距结束 <b>{{ countdown }}</b></span>
+          <a href="#">查看全部</a>
+        </div>
+      </div>
+      <div class="grid4">
+        <article class="card" v-for="g in offers" :key="g.id" @click="openGame(g)">
+          <div class="art v">
+            <img :src="g.art" :alt="g.title">
+            <button class="wish" :class="{on:g.wished}" @click.stop="toggleWish(g)" aria-label="加入愿望单">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20s-7.5-4.6-7.5-9.6A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 7.5 3.2C19.5 15.4 12 20 12 20z"/></svg>
+            </button>
+          </div>
+          <div class="body">
+            <div class="name">{{ g.title }}</div>
+            <div class="tags"><span class="chip" v-for="t in g.tags.slice(0,2)" :key="t">{{ t }}</span></div>
+            <div class="plats"><span v-for="p in g.plats" :key="p" v-html="icons[p]"></span></div>
+            <div class="foot">
+              <span class="b">-{{ g.off }}%</span>
+              <span class="o">¥ {{ money(g.old) }}</span>
+              <span class="p">¥ {{ money(g.price) }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= new & trending ================= -->
+    <section class="sec">
+      <div class="sec-h">
+        <h2>新品与热门商品 <span class="tag">NEW &amp; TRENDING</span></h2>
+        <a href="#">查看全部</a>
+      </div>
+      <div class="grid4">
+        <article class="card" v-for="g in fresh" :key="g.id" @click="openGame(g)">
+          <div class="art h">
+            <img :src="g.art" :alt="g.title">
+            <button class="wish" :class="{on:g.wished}" @click.stop="toggleWish(g)" aria-label="加入愿望单">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20s-7.5-4.6-7.5-9.6A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 7.5 3.2C19.5 15.4 12 20 12 20z"/></svg>
+            </button>
+          </div>
+          <div class="body">
+            <div class="name">{{ g.title }}</div>
+            <div class="tags"><span class="chip" v-for="t in g.tags.slice(0,2)" :key="t">{{ t }}</span></div>
+            <div class="foot">
+              <span class="b" v-if="g.off">-{{ g.off }}%</span>
+              <span class="o" v-if="g.off">¥ {{ money(g.old) }}</span>
+              <span class="p">¥ {{ money(g.price) }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= top sellers + sidebar ================= -->
+    <div class="twocol">
+      <section>
+        <div class="sec-h"><h2>热销商品 <span class="tag">TOP SELLERS</span></h2><a href="#">查看全部</a></div>
+        <ol class="topsell">
+          <li v-for="(row,i) in topSellers" :key="row.id+i" @click="openGame(row)">
+            <img :src="row.art" :alt="row.title">
+            <span class="t">{{ row.title }}</span>
+            <span class="r">
+              <span class="b" v-if="row.off">-{{ row.off }}%</span>
+              <span class="o" v-if="row.off">¥{{ row.old }}</span>
+              <span class="p">¥ {{ money(row.price) }}</span>
+            </span>
+          </li>
+        </ol>
+      </section>
+
+      <aside>
+        <div class="sec-h"><h2>免费游玩 <span class="tag">FREE TO PLAY</span></h2></div>
+        <div class="side-card">
+          <div class="side-row" v-for="f in freebies" :key="f.id" @click="openGame(f)">
+            <img :src="f.art" :alt="f.title">
+            <div>
+              <div class="t">{{ f.title }}</div>
+              <div class="s">{{ f.tags.slice(0,2).join(' / ') }}</div>
+            </div>
+            <span class="p">免费</span>
+          </div>
+        </div>
+
+        <div class="promo">
+          <h3>探索队列</h3>
+          <p>根据你玩过的游戏推荐新作，浏览 3 款即可获得一张特卖集换式卡牌。</p>
+          <a href="#" @click.prevent="toast('探索队列在演示版中未开放')">开始探索 →</a>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ================= browse by genre ================= -->
+    <section class="browse">
+      <h3>按类型浏览</h3>
+      <div class="genres">
+        <div v-for="col in genres" :key="col.k">
+          <a href="#" v-for="g in col.items" :key="g" @click.prevent="toast('浏览分类：' + g)">{{ g }}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="foot">
+      <span class="word">STEAM</span>
+      <div class="links"><a href="#">关于</a><a href="#">客服</a><a href="#">隐私政策</a><a href="#">法律信息</a><a href="#">Steamworks</a><a href="#">退款</a></div>
+      <div class="cr">
+        界面复刻练习 · 页面内游戏名称与美术素材均为虚构<br>
+        © 2026 仅用于前端还原演示
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= game modal ================= -->
+  <div class="modal" v-if="active" @click.self="active=null">
+    <div class="sheet">
+      <div class="sheet-hero">
+        <img :src="active.art" :alt="active.title">
+        <div class="fade"></div>
+        <button class="close" @click="active=null" aria-label="关闭">
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 1l12 12M13 1 1 13"/></svg>
+        </button>
+      </div>
+
+      <div class="sheet-head">
+        <div>
+          <h2>{{ active.title }}</h2>
+          <div class="en">{{ active.en }}</div>
+          <div class="tags"><span class="chip" v-for="t in active.tags" :key="t">{{ t }}</span></div>
+        </div>
+        <div class="buybox">
+          <div class="row">
+            <span class="b" v-if="active.off">-{{ active.off }}%</span>
+            <span class="o" v-if="active.off">¥ {{ money(active.old) }}</span>
+            <span class="p" v-if="active.price > 0">¥ {{ money(active.price) }}</span>
+            <span class="p" v-else>免费游玩</span>
+          </div>
+          <div class="acts">
+            <button class="buy" @click="addToCart(active)">添加至购物车</button>
+            <button class="buy ghost" @click="toggleWish(active)" :aria-label="active.wished ? '移出愿望单' : '加入愿望单'">
+              <svg width="14" height="14" viewBox="0 0 24 24" :fill="active.wished ? '#ff6b6b' : 'none'" :stroke="active.wished ? '#ff6b6b' : 'currentColor'" stroke-width="1.8"><path d="M12 20s-7.5-4.6-7.5-9.6A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 7.5 3.2C19.5 15.4 12 20 12 20z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-body">
+        <div>
+          <p>{{ active.desc }}</p>
+          <p class="quote">{{ active.quote }}</p>
+          <div class="spec">
+            <h4>系统需求</h4>
+            <dl>
+              <dt>操作系统</dt><dd>{{ active.spec.os }}</dd>
+              <dt>处理器</dt><dd>{{ active.spec.cpu }}</dd>
+              <dt>内存</dt><dd>{{ active.spec.ram }}</dd>
+              <dt>显卡</dt><dd>{{ active.spec.gpu }}</dd>
+              <dt>存储空间</dt><dd>{{ active.spec.disk }}</dd>
+            </dl>
+          </div>
+        </div>
+        <div>
+          <div class="info-line"><b>发行日期</b><span>{{ active.date }}</span></div>
+          <div class="info-line"><b>开发商</b><span>{{ active.dev }}</span></div>
+          <div class="info-line"><b>发行商</b><span>{{ active.pub }}</span></div>
+          <div class="info-line"><b>平台</b><span style="display:flex;gap:6px"><span v-for="p in active.plats" :key="p" v-html="icons[p]"></span></span></div>
+          <div class="info-line"><b>用户评价</b><span>{{ active.rating }}</span></div>
+          <div class="info-line" style="margin-top:14px">
+            <span v-for="t in active.tags.slice(0,4)" :key="t" class="chip">{{ t }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" :class="{on:toastOn}">{{ toastMsg }}</div>
+</div>
+
+<script src="https://fastly.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
